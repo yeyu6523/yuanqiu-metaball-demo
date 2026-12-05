@@ -157,18 +157,19 @@ internal sealed class MainForm : Form
         Point3 P(int x,int y,int z)=>new(min+x*step,min+y*step,min+z*step);
         int[][] tetra=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
         (int x,int y,int z)[] off=[(0,0,0),(1,0,0),(1,0,1),(0,0,1),(0,1,0),(1,1,0),(1,1,1),(0,1,1)];
-        int[][] edges=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
         var result=new List<(Point3,Point3,Point3)>(4000); double threshold=isoSlider.Value/100.0;
+        var corners = new Point3[8]; var v = new double[8]; var inside = new int[4]; var outside = new int[4];
+        Point3 Edge(int a,int b)=>corners[a]+(corners[b]-corners[a])*((threshold-v[a])/(v[b]-v[a]));
         for(int x=0;x<n;x++) for(int y=0;y<n;y++) for(int z=0;z<n;z++)
         {
-            var p = new Point3[8]; var v = new double[8]; var hits = new Point3[4];
-            for(int c=0;c<8;c++){var o=off[c];p[c]=P(x+o.x,y+o.y,z+o.z);v[c]=values[x+o.x,y+o.y,z+o.z];}
+            for(int c=0;c<8;c++){var o=off[c];corners[c]=P(x+o.x,y+o.y,z+o.z);v[c]=values[x+o.x,y+o.y,z+o.z];}
             foreach(var t in tetra)
             {
-                int count=0;
-                foreach(var edge in edges){int a=t[edge[0]],b=t[edge[1]];if((v[a]<threshold)==(v[b]<threshold))continue;double u=(threshold-v[a])/(v[b]-v[a]);hits[count++]=p[a]+(p[b]-p[a])*u;}
-                if(count==3)result.Add((hits[0],hits[1],hits[2]));
-                else if(count==4){result.Add((hits[0],hits[1],hits[2]));result.Add((hits[0],hits[2],hits[3]));}
+                int ni=0,no=0; foreach(int c in t) { if(v[c]>=threshold) inside[ni++]=c; else outside[no++]=c; }
+                if(ni==0||ni==4) continue;
+                if(ni==1) result.Add((Edge(inside[0],outside[0]),Edge(inside[0],outside[1]),Edge(inside[0],outside[2])));
+                else if(ni==3) result.Add((Edge(outside[0],inside[0]),Edge(outside[0],inside[2]),Edge(outside[0],inside[1])));
+                else { var ac=Edge(inside[0],outside[0]); var ad=Edge(inside[0],outside[1]); var bc=Edge(inside[1],outside[0]); var bd=Edge(inside[1],outside[1]); result.Add((ac,ad,bc)); result.Add((ad,bd,bc)); }
             }
         }
         return result;
